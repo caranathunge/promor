@@ -280,9 +280,9 @@ df_mp <- structure(
 # knn - results
 df_knn <- structure(
   list(
-    a = c(12, 34, 11, 83, 34, 67),
-    b = c(39, 39, 39, 29, 20, 39),
-    c = c(82, 40, 22, 70, 70, 70)
+    a = c(12, 34, 11, 83, 20, 67),
+    b = c(12, 34, 39, 29, 20, 67),
+    c = c(82, 40, 22, 83, 20, 70)
   ),
   row.names = c("1", "2", "3", "4", "5", "6"),
   class = "data.frame"
@@ -291,12 +291,23 @@ df_knn <- structure(
 # svd - results
 df_svd <- structure(
   list(
-    a = c(12, 34, 11, 83, 40.5316879411941, 67),
-    b = c(15.8432402677882, 34.3000432486029, 39, 29, 20, 24.3678401876791),
-    c = c(82, 40, 22, 59.6698946596492, 73.7190158521945, 70)
+    a = c(12, 34, 11, 83, 20, 67),
+    b = c(47, 37, 39, 29, 20, 68.5),
+    c = c(82, 40, 22, 56, 20, 70)
   ),
-  class = "data.frame",
-  row.names = c(NA, -6L)
+  row.names = c("1", "2", "3", "4", "5", "6"),
+  class = "data.frame"
+)
+
+# rf - results
+df_rf <- structure(
+  list(
+    a = c(12, 34, 11, 83, 20, 67),
+    b = c(50.5, 38.2, 39, 29, 20, 68.8),
+    c = c(82, 40, 22, 50.6, 20, 70)
+  ),
+  row.names = c("1", "2", "3", "4", "5", "6"),
+  class = "data.frame"
 )
 
 # mindet - results
@@ -318,6 +329,17 @@ test_that("impute_na works for minprob", {
     ),
     df_mp
   )
+})
+
+# testing rf
+test_that("impute_na works for rf", {
+  suppressWarnings(expect_equal(
+    impute_na(df,
+      method = "RF",
+      seed = 327
+    ),
+    df_rf
+  ))
 })
 
 # testing knn
@@ -342,6 +364,31 @@ test_that("impute_na works for minDet", {
     method = "minDet",
     seed = 327
   ), df_md)
+})
+
+# regression test for issue #6: RF, kNN, and SVD expect samples in rows, proteins in columns
+test_that("impute_na imputes across samples per protein for RF, kNN, and SVD", {
+  m <- rbind(
+    prot_low = c(10, 11, 9, 10.5, 9.5, NA),
+    matrix(
+      rep(c(30, 31, 29, 30.5, 29.5, 30), each = 6),
+      nrow = 6,
+      ncol = 6,
+      dimnames = list(paste0("prot_high", 1:6), NULL)
+    )
+  )
+  colnames(m) <- paste0("S_", 1:6)
+  df_orient <- as.data.frame(m)
+
+  res_rf <- suppressWarnings(impute_na(df_orient, method = "RF", seed = 42))
+  res_knn <- impute_na(df_orient, method = "kNN", seed = 42)
+  res_svd <- suppressMessages(impute_na(df_orient, method = "SVD", seed = 42))
+
+  for (res in list(res_rf, res_knn, res_svd)) {
+    expect_s3_class(res, "data.frame")
+    expect_identical(dimnames(res), dimnames(df_orient))
+    expect_lt(res["prot_low", "S_6"], 15)
+  }
 })
 
 # Normalization------------------------------------------------------------------
