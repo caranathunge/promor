@@ -339,6 +339,14 @@ impute_na <- function(df,
   # Setting global variables to NULL
   value <- protgroup <- NULL
 
+  # Helper to transpose imputed sample-by-protein output back to protein-by-sample
+  transpose_imputed <- function(mat_t) {
+    res <- as.data.frame(t(mat_t))
+    rownames(res) <- rownames(df)
+    colnames(res) <- colnames(df)
+    res
+  }
+
   # Run the user-specified imputation method
 
   if (method == "minDet") {
@@ -349,30 +357,30 @@ impute_na <- function(df,
     return(df_imputed_mindet)
   } else if (method == "RF") {
     set.seed(seed)
-    df_imp_temp <- missForest::missForest(df,
+    df_imp_temp <- missForest::missForest(t(df),
       maxiter = maxiter,
       ntree = ntree,
       backend = "randomForest",
       verbose = TRUE
     )
-    df_imputed_rf <- df_imp_temp$ximp
+    df_imputed_rf <- transpose_imputed(df_imp_temp$ximp)
     return(df_imputed_rf)
   } else if (method == "kNN") {
     set.seed(seed)
-    df_imputed_knn <- VIM::kNN(df, imp_var = FALSE)
-    rownames(df_imputed_knn) <- rownames(df)
+    df_imp_temp <- VIM::kNN(t(df), imp_var = FALSE)
+    df_imputed_knn <- transpose_imputed(df_imp_temp)
     return(df_imputed_knn)
   } else if (method == "SVD") {
     set.seed(seed)
-    df <- as.matrix(df)
-    df[is.nan(df)] <- NA
+    df_t <- t(as.matrix(df))
+    df_t[is.nan(df_t)] <- NA
     df_imp_temp <- pcaMethods::pca(
-      object = df,
+      object = df_t,
       method = "svdImpute",
       n_pcs = n_pcs,
       verbose = TRUE
     )
-    df_imputed_svd <- as.data.frame(completeObs(df_imp_temp))
+    df_imputed_svd <- transpose_imputed(completeObs(df_imp_temp))
     return(df_imputed_svd)
   } else if (method == "minProb") {
     set.seed(seed)
